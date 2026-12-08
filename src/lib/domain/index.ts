@@ -45,3 +45,5 @@ export {
   type PayLaterScheduleInput,
   type PayLaterScheduleStatus
 } from './pay-later';
+
+export { debtPayoffOutlook, type DebtPayoffOutlook, type PromotionStatus } from './payoff-outlook';

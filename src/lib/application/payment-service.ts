@@ -56,6 +56,12 @@ export class PaymentService {
     };
   }
 
+  /** Debt ids with at least one payment recorded in the given `YYYY-MM` month. */
+  async paidDebtIdsInMonth(month: string): Promise<Set<string>> {
+    const payments = await this.repositories.payments.inMonth(month);
+    return new Set(payments.map((payment) => payment.debtId));
+  }
+
   async record(input: RecordPaymentInput): Promise<Payment> {
     const valid = validateInput(recordPaymentInputSchema, input);
 

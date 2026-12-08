@@ -32,7 +32,8 @@
     type PayLaterSummary
   } from '$lib/application';
   import { getDatabase, getPersistenceMode, type Debt, type Payment } from '$lib/persistence';
-  import type { Currency } from '$lib/domain';
+  import { debtPayoffOutlook, type Currency } from '$lib/domain';
+  import PromotionStatusBadge from '$lib/components/plans/PromotionStatusBadge.svelte';
   import {
     currentLocalDate,
     currentLocalMonth,
@@ -55,6 +56,7 @@
   let payLaterSummary = $state<PayLaterSummary | null>(null);
   let debts = $state<Debt[]>([]);
   let recentPayments = $state<Payment[]>([]);
+  let paidThisMonth = $state<Set<string>>(new Set());
   let totalPaidMinor = $state(0);
   let currency = $state<Currency>('GBP');
   let loading = $state(true);
@@ -85,6 +87,16 @@
       (debt) => debt.debtId !== planMonth?.targetDebtId && debt.requiredPaymentMinor > 0
     ) ?? []
   );
+  let otherMinimumsPaid = $derived(
+    otherMinimums.length > 0 && otherMinimums.every((debt) => paidThisMonth.has(debt.debtId))
+  );
+  let outlookByDebt = $derived(
+    new Map(
+      displayProjection
+        ? debtPayoffOutlook(displayProjection).map((outlook) => [outlook.debtId, outlook])
+        : []
+    )
+  );
   let totalDebtMinor = $derived(debts.reduce((total, debt) => total + debt.currentBalanceMinor, 0));
   let nextMilestone = $derived(
     displayProjection ? (upcomingMilestones(displayProjection, currentMonth)[0] ?? null) : null
@@ -105,17 +117,20 @@
     if (initial) loading = true;
     error = '';
     currentMonth = currentLocalMonth();
-    const [planReview, activeDebts, history, settings, commitments] = await Promise.all([
-      planService.getActivePlanReview(currentMonth),
-      debtService.listActive(),
-      paymentService.history(),
-      planService.getSettings(),
-      payLaterService.summary(currentLocalDate())
-    ]);
+    const [planReview, activeDebts, history, settings, commitments, paidDebtIds] =
+      await Promise.all([
+        planService.getActivePlanReview(currentMonth),
+        debtService.listActive(),
+        paymentService.history(),
+        planService.getSettings(),
+        payLaterService.summary(currentLocalDate()),
+        paymentService.paidDebtIdsInMonth(currentMonth)
+      ]);
     review = planReview;
     payLaterSummary = commitments;
     debts = activeDebts;
     recentPayments = history.recent;
+    paidThisMonth = paidDebtIds;
     totalPaidMinor = history.totalPaidMinor;
     currency = settings?.currency ?? 'GBP';
     reviewVisible = Boolean(planReview?.isStale);
@@ -377,26 +392,61 @@
       </section>
     {/if}
 
-    <section class="home-section" aria-labelledby="other-payments-title">
+    {#if !otherMinimumsPaid}
+      <section class="home-section" aria-labelledby="other-payments-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Also this month</p>
+            <h2 id="other-payments-title">Other minimum payments</h2>
+          </div>
+          <span>{formatYearMonth(planMonth?.month ?? displayProjection.startMonth)}</span>
+        </div>
+        {#if otherMinimums.length}
+          <ul class="minimum-payment-list">
+            {#each otherMinimums as debt (debt.debtId)}
+              <li>
+                <span>{debt.name}</span>
+                <strong>{formatMoney(debt.requiredPaymentMinor, currency)}</strong>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="empty-copy">There are no other minimum payments in this plan month.</p>
+        {/if}
+      </section>
+    {/if}
+
+    <section class="home-section" aria-labelledby="current-debts-title">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Also this month</p>
-          <h2 id="other-payments-title">Other minimum payments</h2>
+          <p class="eyebrow">Payoff outlook</p>
+          <h2 id="current-debts-title">Current debts</h2>
         </div>
-        <span>{formatYearMonth(planMonth?.month ?? displayProjection.startMonth)}</span>
+        <WalletCards size={20} aria-hidden="true" />
       </div>
-      {#if otherMinimums.length}
-        <ul class="minimum-payment-list">
-          {#each otherMinimums as debt (debt.debtId)}
-            <li>
-              <span>{debt.name}</span>
-              <strong>{formatMoney(debt.requiredPaymentMinor, currency)}</strong>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="empty-copy">There are no other minimum payments in this plan month.</p>
-      {/if}
+      <ul class="current-debt-list">
+        {#each debts as debt (debt.id)}
+          {@const outlook = outlookByDebt.get(debt.id)}
+          <li>
+            <div>
+              <strong>{debt.name}</strong>
+              <span>
+                {debt.currentBalanceMinor === 0
+                  ? 'Paid off'
+                  : outlook
+                    ? `Projected paid off ${formatYearMonth(outlook.payoffMonth)}`
+                    : 'Not in the active plan'}{outlook?.promotionEndsMonth
+                  ? ` · 0% ends ${formatYearMonth(outlook.promotionEndsMonth)}`
+                  : ''}
+              </span>
+            </div>
+            <div class="current-debt-values">
+              <strong>{formatMoney(debt.currentBalanceMinor, currency)}</strong>
+              {#if outlook}<PromotionStatusBadge {outlook} {currency} />{/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
     </section>
 
     <section class="metric-grid" aria-label="Plan progress">

@@ -441,10 +441,11 @@ Completion criteria:
 Render in this order:
 
 1. Recommended-payment card.
-2. Other minimum payments due this simulated month.
-3. Total debt, debt-free date, and paid-so-far metrics.
-4. Next payoff milestone.
-5. Recent payment history.
+2. Other minimum payments due this simulated month ("Also this month"). Hidden once every listed debt has at least one payment whose `paidOn` falls in the current local month (§20).
+3. Current debts: name, current balance, projected payoff month, 0% end month, and the promotion status badge (§20).
+4. Total debt, debt-free date, and paid-so-far metrics.
+5. Next payoff milestone.
+6. Recent payment history.
 
 The primary CTA is **Record payment**. It opens a form pre-filled with target debt, recommended amount, and today's date.
 
@@ -479,6 +480,7 @@ Each milestone displays:
 
 - Debt name.
 - Projected payoff month.
+- 0% end month and promotion status badge, for debts with `promotionalAprEndsOn` (§20).
 - Payment in its final month.
 - Snowball amount available to the next debt.
 
@@ -549,6 +551,8 @@ Target WCAG 2.2 AA.
 - Empty state: **Add your first debt to build a payoff plan**
 - Privacy status: **Saved on this device**
 - Disclaimer: **This plan is an estimate. Lenders may calculate interest and fees differently.**
+- Promotion badge (cleared in time): **On track**
+- Promotion badge (missed): **Will miss by N months, £X remaining** (singular "month" when N = 1; £X is the projected balance when 0% ends)
 
 Generated explanations use structured templates, not free-form AI text. Examples:
 
@@ -896,3 +900,21 @@ A single allowlisted owner can sync their data between devices. Every other visi
 
 - **Triggers.** Sync runs on unlock (including a remembered unlock on reload), about 2 s after a successful local write, and on window focus and `online`.
   - A background pull shows a "Refresh view" notice, which re-mounts the current page without losing the unlocked passphrase.
+
+## 20. Post-MVP extension — Payoff outlook and 0% deadlines
+
+Decisions: `adr/0001`–`adr/0003`.
+
+No persisted data changes. The 0% end date is the existing optional `Debt.promotionalAprEndsOn` (`YYYY-MM-DD`, `null` when there is no promotion). The debt form sets it through **Currently on a 0% promotion** → **0% ends** and clears it by turning the switch off. Backups that omit it import as `null`.
+
+`debtPayoffOutlook(projection)` in `src/lib/domain/payoff-outlook.ts` derives one entry per projected milestone, in payoff order:
+
+- `payoffMonth` — the milestone month.
+- `promotionEndsMonth` — `YYYY-MM` of `promotionalAprEndsOn`, or `null`.
+- `status` — `no-promotion`; `on-track`; or `will-miss` exactly when `PromotionImpact.atRisk` is true (a positive balance is projected in a month with interest-bearing days).
+- `monthsLate` — for `will-miss`, months from the last fully 0% month to the payoff month, minimum 1. The last fully 0% month is the expiry month when the expiry is the month's last day, otherwise the previous month. 0 otherwise.
+- `balanceAtExpiryMinor` — for `will-miss`, `PromotionImpact.balanceAtExpiryMinor`; 0 otherwise.
+
+Home and `/plan` render the outlook with the badge copy in §7.4. `no-promotion` shows no badge. Home lists every active debt; a zero-balance debt shows **Paid off**.
+
+Home hides "Also this month" when it lists at least one debt and each listed debt has a payment with `paidOn` in the current local month, regardless of amount.

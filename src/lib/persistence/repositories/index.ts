@@ -91,6 +91,12 @@ export class PaymentRepository extends EntityRepository<Payment, 'id'> {
     const payments = await this.table.where('debtId').equals(debtId).sortBy('paidOn');
     return payments.map(parsePayment);
   }
+
+  /** Payments whose `paidOn` falls in the given `YYYY-MM` month. */
+  async inMonth(month: string): Promise<Payment[]> {
+    const payments = await this.table.where('paidOn').startsWith(`${month}-`).toArray();
+    return payments.map(parsePayment);
+  }
 }
 
 export class PayLaterPlanRepository extends EntityRepository<PayLaterPlan, 'id'> {

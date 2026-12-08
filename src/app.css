@@ -1496,6 +1496,7 @@ main {
 
 .minimum-payment-list,
 .payment-history-list,
+.current-debt-list,
 .change-list {
   display: grid;
   gap: 0;
@@ -1505,7 +1506,8 @@ main {
 }
 
 .minimum-payment-list li,
-.payment-history-list li {
+.payment-history-list li,
+.current-debt-list li {
   display: flex;
   min-height: 3.15rem;
   align-items: center;
@@ -1516,7 +1518,8 @@ main {
 }
 
 .minimum-payment-list li:first-child,
-.payment-history-list li:first-child {
+.payment-history-list li:first-child,
+.current-debt-list li:first-child {
   border-top: 0;
 }
 
@@ -1526,14 +1529,32 @@ main {
 }
 
 .payment-history-list li div strong,
-.payment-history-list li div span {
+.payment-history-list li div span,
+.current-debt-list li > div:first-child strong,
+.current-debt-list li > div:first-child span {
   display: block;
 }
 
-.payment-history-list li div span {
+.payment-history-list li div span,
+.current-debt-list li > div:first-child span {
   margin-top: 0.2rem;
   color: var(--text-soft);
   font-size: 0.72rem;
+}
+
+.current-debt-list li {
+  padding: 0.5rem 0;
+}
+
+.current-debt-values {
+  display: grid;
+  justify-items: end;
+  gap: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.milestone-toggle .promotion-impact-status {
+  justify-self: start;
 }
 
 .empty-copy {

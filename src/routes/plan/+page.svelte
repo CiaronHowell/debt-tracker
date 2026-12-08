@@ -22,6 +22,7 @@
     X
   } from '@lucide/svelte';
   import PromotionImpactPanel from '$lib/components/plans/PromotionImpactPanel.svelte';
+  import PromotionStatusBadge from '$lib/components/plans/PromotionStatusBadge.svelte';
   import {
     PlanService,
     ScenarioService,
@@ -33,7 +34,13 @@
     planStartMonth,
     type SavedScenarioView
   } from '$lib/application';
-  import type { CalculationFailure, Currency, PayoffAlgorithm, PlanProjection } from '$lib/domain';
+  import {
+    debtPayoffOutlook,
+    type CalculationFailure,
+    type Currency,
+    type PayoffAlgorithm,
+    type PlanProjection
+  } from '$lib/domain';
   import { getDatabase, getPersistenceMode, type PlanSettings } from '$lib/persistence';
   import { currentLocalMonth, formatYearMonth } from '$lib/utils/dates';
   import { formatMoney, formatMoneyInput, parseMoneyInput } from '$lib/utils/money';
@@ -92,6 +99,13 @@
   );
   let expandedMilestone = $derived(
     selectedProjection?.milestones.find((milestone) => milestone.debtId === expandedDebtId) ?? null
+  );
+  let outlookByDebt = $derived(
+    new Map(
+      selectedProjection
+        ? debtPayoffOutlook(selectedProjection).map((outlook) => [outlook.debtId, outlook])
+        : []
+    )
   );
   let amortizationRows = $derived.by(() => {
     if (!selectedProjection || !expandedMilestone) return [];
@@ -529,6 +543,7 @@
           </div>
           <ol class="milestone-list">
             {#each selectedProjection.milestones as milestone, index (milestone.debtId)}
+              {@const outlook = outlookByDebt.get(milestone.debtId)}
               <li>
                 <span class="milestone-marker" aria-hidden="true">{index + 1}</span>
                 <article>
@@ -541,8 +556,12 @@
                   >
                     <span
                       ><strong>{milestone.name}</strong><small
-                        >Projected paid off {formatYearMonth(milestone.payoffMonth)}</small
-                      ></span
+                        >Projected paid off {formatYearMonth(
+                          milestone.payoffMonth
+                        )}{outlook?.promotionEndsMonth
+                          ? ` · 0% ends ${formatYearMonth(outlook.promotionEndsMonth)}`
+                          : ''}</small
+                      >{#if outlook}<PromotionStatusBadge {outlook} {currency} />{/if}</span
                     >
                     <span class="milestone-values">
                       <span
