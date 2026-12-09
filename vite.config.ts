@@ -17,6 +17,11 @@ function commitSha(): string {
   }
 }
 
+// Node picks its ICU default locale from the environment at process start, and an empty
+// `LC_ALL` with `LANG=C` resolves to `und` ("2027 M06"). Pin it before Vitest forks its
+// workers so tests that assert formatted dates and money are deterministic.
+if (process.env.VITEST) process.env.LC_ALL = 'en_GB.UTF-8';
+
 export default defineConfig({
   plugins: [sveltekit()],
   define: {
