@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import {
   calculatePlan,
+  projectCurrentTrajectory,
   type CalculationFailure,
+  type CurrentTrajectory,
   type PlanProjection,
   type ScenarioDebtInput
 } from '$lib/domain';
@@ -187,5 +189,18 @@ export class PlanService {
       isStale: true,
       comparison: comparePlanProjections(activeProjection, currentResult)
     };
+  }
+
+  /** Projection from each active debt's average payment over the three months before `currentMonth`. */
+  async getCurrentTrajectory(currentMonth: string): Promise<CurrentTrajectory | null> {
+    const [debts, payments] = await Promise.all([
+      this.repositories.debts.active(),
+      this.repositories.payments.all()
+    ]);
+    return projectCurrentTrajectory({
+      currentMonth,
+      debts: debts.map(debtToScenarioInput),
+      payments
+    });
   }
 }

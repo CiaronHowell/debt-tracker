@@ -918,3 +918,15 @@ No persisted data changes. The 0% end date is the existing optional `Debt.promot
 Home and `/plan` render the outlook with the badge copy in §7.4. `no-promotion` shows no badge. Home lists every active debt; a zero-balance debt shows **Paid off**.
 
 Home hides "Also this month" when it lists at least one debt and each listed debt has a payment with `paidOn` in the current local month, regardless of amount.
+
+### 20.1 Current trajectory
+
+No persisted data changes. `projectCurrentTrajectory` in `src/lib/domain/trajectory.ts` projects payoff if the owner keeps paying what they have recently paid. `PlanService.getCurrentTrajectory(currentMonth)` feeds it every active debt and every recorded payment.
+
+- **Window.** The 3 complete calendar months before the current local month. Payments in the current month do not count.
+- **Monthly payment.** Each debt's payments in the window, summed and divided by 3 with half-up rounding to minor units. A month with no payment counts as 0. A debt with no payment in the window uses `minimumPaymentMinor`.
+- **Simulation.** Each debt runs on its own from the current month. Interest is the same as `calculatePlan` (`calculateMonthlyInterestForPeriod`, including partial 0% months). Payments are capped at the balance, and nothing rolls over to other debts. Zero-balance debts are skipped. No positive balance means no trajectory (`null`).
+- **Non-converging.** A debt never pays off when its balance stops falling after any 0% promotion has ended, or when it hits the 1,200-month limit. The result is then `non-converging` with those debt ids.
+- **Result.** `debtFreeMonth` is the latest per-debt payoff month, and `totalInterestMinor` sums interest across debts.
+
+Home shows the trajectory at the top of the "Payoff outlook" section, next to the displayed plan's debt-free month and its interest from the current month onward. A non-converging trajectory shows **Not debt-free at this rate** and names the debts that never pay off.

@@ -32,8 +32,14 @@
     type PayLaterSummary
   } from '$lib/application';
   import { getDatabase, getPersistenceMode, type Debt, type Payment } from '$lib/persistence';
-  import { debtPayoffOutlook, type Currency } from '$lib/domain';
+  import {
+    compareYearMonths,
+    debtPayoffOutlook,
+    type Currency,
+    type CurrentTrajectory
+  } from '$lib/domain';
   import PromotionStatusBadge from '$lib/components/plans/PromotionStatusBadge.svelte';
+  import TrajectoryComparison from '$lib/components/plans/TrajectoryComparison.svelte';
   import {
     currentLocalDate,
     currentLocalMonth,
@@ -54,6 +60,7 @@
   let review = $state<ActivePlanReview | null>(null);
   let currentMonth = $state(currentLocalMonth());
   let payLaterSummary = $state<PayLaterSummary | null>(null);
+  let trajectory = $state<CurrentTrajectory | null>(null);
   let debts = $state<Debt[]>([]);
   let recentPayments = $state<Payment[]>([]);
   let paidThisMonth = $state<Set<string>>(new Set());
@@ -97,6 +104,14 @@
         : []
     )
   );
+  // The trajectory starts this month, so compare against the plan's interest from this month on.
+  let planInterestFromNowMinor = $derived(
+    displayProjection
+      ? displayProjection.months
+          .filter((row) => compareYearMonths(row.month, currentMonth) >= 0)
+          .reduce((total, row) => total + row.totalInterestMinor, 0)
+      : 0
+  );
   let totalDebtMinor = $derived(debts.reduce((total, debt) => total + debt.currentBalanceMinor, 0));
   let nextMilestone = $derived(
     displayProjection ? (upcomingMilestones(displayProjection, currentMonth)[0] ?? null) : null
@@ -117,17 +132,26 @@
     if (initial) loading = true;
     error = '';
     currentMonth = currentLocalMonth();
-    const [planReview, activeDebts, history, settings, commitments, paidDebtIds] =
-      await Promise.all([
-        planService.getActivePlanReview(currentMonth),
-        debtService.listActive(),
-        paymentService.history(),
-        planService.getSettings(),
-        payLaterService.summary(currentLocalDate()),
-        paymentService.paidDebtIdsInMonth(currentMonth)
-      ]);
+    const [
+      planReview,
+      activeDebts,
+      history,
+      settings,
+      commitments,
+      paidDebtIds,
+      currentTrajectory
+    ] = await Promise.all([
+      planService.getActivePlanReview(currentMonth),
+      debtService.listActive(),
+      paymentService.history(),
+      planService.getSettings(),
+      payLaterService.summary(currentLocalDate()),
+      paymentService.paidDebtIdsInMonth(currentMonth),
+      planService.getCurrentTrajectory(currentMonth)
+    ]);
     review = planReview;
     payLaterSummary = commitments;
+    trajectory = currentTrajectory;
     debts = activeDebts;
     recentPayments = history.recent;
     paidThisMonth = paidDebtIds;
@@ -424,6 +448,14 @@
         </div>
         <WalletCards size={20} aria-hidden="true" />
       </div>
+      {#if trajectory}
+        <TrajectoryComparison
+          {trajectory}
+          planDebtFreeMonth={displayProjection.debtFreeMonth}
+          planInterestMinor={planInterestFromNowMinor}
+          {currency}
+        />
+      {/if}
       <ul class="current-debt-list">
         {#each debts as debt (debt.id)}
           {@const outlook = outlookByDebt.get(debt.id)}

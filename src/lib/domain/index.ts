@@ -47,3 +47,15 @@ export {
 } from './pay-later';
 
 export { debtPayoffOutlook, type DebtPayoffOutlook, type PromotionStatus } from './payoff-outlook';
+
+export {
+  TRAJECTORY_WINDOW_MONTHS,
+  projectCurrentTrajectory,
+  type ConvergingTrajectory,
+  type CurrentTrajectory,
+  type CurrentTrajectoryInput,
+  type NonConvergingTrajectory,
+  type TrajectoryDebt,
+  type TrajectoryPaymentBasis,
+  type TrajectoryPaymentInput
+} from './trajectory';
